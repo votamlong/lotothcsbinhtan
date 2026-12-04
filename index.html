@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Xổ Số Lô Tô Vui Xuân - Quy Mô Lớn & Câu Rao Hát</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800;900&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Be Vietnam Pro', sans-serif; background: radial-gradient(circle at top, #991b1b, #450a0a); color: #fff; min-height: 100vh; }
+    .gold-text { background: linear-gradient(to bottom, #fef08a, #eab308); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .ball-spin { animation: bounceSpin 0.5s infinite alternate; }
+    @keyframes bounceSpin {
+      0% { transform: scale(0.95) rotate(-6deg); }
+      100% { transform: scale(1.06) rotate(6deg); }
+    }
+    .ticket-cell { aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; font-weight: 800; border-radius: 6px; }
+  </style>
+</head>
+<body class="p-4 md:p-6">
+
+  <!-- HEADER BĂNG RÔN -->
+  <header class="max-w-6xl mx-auto text-center mb-5 bg-red-950/80 border-2 border-yellow-500/60 rounded-2xl p-5 shadow-2xl">
+    <div class="text-yellow-400 font-bold tracking-widest text-xs uppercase mb-1">Hội Xuân Trường Học - Đa Nhóm Tự Động</div>
+    <h1 class="text-3xl md:text-5xl font-black gold-text uppercase tracking-tight">
+      LÔ TÔ VUI XUÂN <span id="displayYear">2027</span> - <span id="displayLunarYear">ĐINH MÙI</span>
+    </h1>
+    <div class="flex flex-wrap justify-center gap-2 mt-4">
+      <button onclick="switchTab('stage')" id="tab-stage" class="px-4 py-2 rounded-xl font-bold bg-yellow-500 text-red-950 shadow">🎡 Sân Khấu Quay Số</button>
+      <button onclick="switchTab('student')" id="tab-student" class="px-4 py-2 rounded-xl font-bold bg-red-900/90 text-yellow-200 hover:bg-red-800 border border-yellow-500/30">🎫 Tra Cứu Vé HS</button>
+      <button onclick="switchTab('admin')" id="tab-admin" class="px-4 py-2 rounded-xl font-bold bg-red-900/90 text-yellow-200 hover:bg-red-800 border border-yellow-500/30">⚙️ Cài Đặt Admin (>2000 HS)</button>
+    </div>
+  </header>
+
+  <div id="syncStatus" class="max-w-6xl mx-auto text-center text-xs text-yellow-300/80 mb-4">Đang kết nối dữ liệu Google Sheets...</div>
+
+  <!-- TAB 1: SÂN KHẤU QUAY SỐ -->
+  <main id="view-stage" class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-5 bg-red-950/75 border border-yellow-500/40 rounded-2xl p-6 flex flex-col items-center justify-between shadow-xl">
+      <div class="w-full flex justify-between items-center text-xs md:text-sm text-yellow-300 font-semibold">
+        <span>Tổng HS: <b id="statStudents">0</b> (<span id="statGroups">0</span> sheet nhóm)</span>
+        <span>Đã quay: <b id="statDrawn">0</b>/90 số</span>
+      </div>
+
+      <!-- Quả cầu số -->
+      <div class="my-5 relative flex flex-col items-center">
+        <div id="ballCircle" class="w-40 h-40 rounded-full bg-gradient-to-br from-yellow-300 via-yellow-500 to-amber-600 border-8 border-white shadow-[0_0_40px_rgba(234,179,8,0.6)] flex items-center justify-center">
+          <span id="currentNumber" class="text-6xl font-black text-red-950">--</span>
+        </div>
+
+        <!-- HỘP CÂU RAO HÁT LÔ TÔ -->
+        <div class="mt-5 w-full bg-red-900/90 border-2 border-yellow-400/70 rounded-2xl p-4 text-center shadow-inner">
+          <div class="text-[11px] uppercase tracking-wider text-yellow-300 font-bold mb-1">🎶 Câu Rao Hát Lô Tô</div>
+          <div id="chantText" class="text-lg md:text-xl font-black text-white min-h-[3.5rem] flex items-center justify-center leading-snug">
+            Nhấn "Quay Số Mới" để bắt đầu rao hát!
+          </div>
+        </div>
+      </div>
+
+      <!-- Thông báo trúng giải -->
+      <div id="winnerBanner" class="hidden w-full mb-4 bg-gradient-to-r from-yellow-500 to-amber-400 text-red-950 p-3 rounded-xl text-center font-black shadow-lg animate-bounce text-sm">
+        🎉 KINH RỒI: <span id="winnerList"></span> 🎉
+      </div>
+
+      <div class="w-full flex gap-2">
+        <button id="btnDraw" onclick="drawNextNumber()" class="flex-1 py-4 rounded-xl bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-red-950 font-black text-lg shadow-lg active:scale-95 transition">
+          🎲 QUAY SỐ MỚI
+        </button>
+        <button onclick="toggleVoice()" id="btnVoice" title="Bật/Tắt giọng đọc câu rao" class="px-4 py-4 rounded-xl bg-red-900 hover:bg-red-800 border border-yellow-500/40 text-yellow-300 font-bold">
+          🔊
+        </button>
+        <button onclick="loadStateFromSheet()" title="Làm mới dữ liệu" class="px-4 py-4 rounded-xl bg-red-900 hover:bg-red-800 border border-yellow-500/40 text-yellow-300 font-bold">
+          🔄
+        </button>
+      </div>
+    </div>
+
+    <!-- Bảng 90 số -->
+    <div class="lg:col-span-7 bg-red-950/75 border border-yellow-500/40 rounded-2xl p-6 shadow-xl">
+      <h2 class="text-lg font-extrabold text-yellow-400 mb-4 flex justify-between items-center">
+        <span>BẢNG TỔNG HỢP SỐ ĐÃ XỔ (1 - 90)</span>
+        <span class="text-xs font-normal text-red-200">Số vàng là số vừa rao</span>
+      </h2>
+      <div id="board90" class="grid grid-cols-10 gap-1.5 md:gap-2"></div>
+    </div>
+  </main>
+
+  <!-- TAB 2: TRA CỨU VÉ -->
+  <section id="view-student" class="hidden max-w-3xl mx-auto bg-red-950/80 border border-yellow-500/40 rounded-2xl p-6 shadow-xl">
+    <h2 class="text-xl font-extrabold text-yellow-400 mb-4 text-center">🎫 TRA CỨU TỜ VÉ HỌC SINH</h2>
+    <div class="flex gap-3 max-w-md mx-auto mb-6">
+      <input type="number" id="inputStudentStt" min="1" placeholder="Nhập STT học sinh (VD: 1520)..." class="flex-1 px-4 py-3 rounded-xl bg-red-900/90 border border-yellow-500/50 text-white font-bold focus:outline-none">
+      <button onclick="viewStudentTicket()" class="px-6 py-3 rounded-xl bg-yellow-500 text-red-950 font-black hover:bg-yellow-400">Xem Vé</button>
+    </div>
+    <div id="studentTicketContainer" class="text-center text-red-200">Nhập số thứ tự để xem vé và tự động báo thuộc sheet nhóm nào.</div>
+  </section>
+
+  <!-- TAB 3: ADMIN -->
+  <section id="view-admin" class="hidden max-w-xl mx-auto bg-red-950/80 border border-yellow-500/40 rounded-2xl p-6 shadow-xl">
+    <h2 class="text-xl font-extrabold text-yellow-400 mb-4">⚙️ THIẾT LẬP ĐỢT CHƠI (HỖ TRỢ > 2.000 HS)</h2>
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm font-bold text-yellow-200 mb-1">1. Năm Dương Lịch:</label>
+        <input type="number" id="adminYearInput" value="2027" oninput="previewLunarYear()" class="w-full px-4 py-3 rounded-xl bg-red-900 border border-yellow-500/50 text-white font-bold text-lg">
+        <p class="text-sm text-yellow-400 mt-1">Tự động bốc tên năm: <b id="previewLunarText" class="uppercase">ĐINH MÙI</b></p>
+      </div>
+
+      <div>
+        <label class="block text-sm font-bold text-yellow-200 mb-1">2. Số Lượng Học Sinh Tham Gia (VD: 2500):</label>
+        <input type="number" id="adminStudentsInput" value="2500" min="1" max="10000" oninput="previewGroups()" class="w-full px-4 py-3 rounded-xl bg-red-900 border border-yellow-500/50 text-white font-bold text-lg">
+        <p class="text-xs text-yellow-300 mt-1">Hệ thống tự chia luồng: <b id="previewGroupText">5 sheet (Nhom_1 đến Nhom_5, mỗi nhóm 500 HS)</b></p>
+      </div>
+
+      <button id="btnCreateGame" onclick="createNewGame()" class="w-full py-4 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-red-950 font-black text-lg shadow-lg transition">
+        🚀 TẠO CÁC SHEET NHÓM & LƯU LÊN GOOGLE SHEETS
+      </button>
+    </div>
+  </section>
+
+  <script>
+    // =========================================================================
+    // DÁN URL WEB APP GOOGLE APPS SCRIPT CỦA BẠN VÀO DÒNG DƯỚI ĐÂY:
+    const SCRIPT_URL = "DÁN_URL_WEB_APP_CỦA_BẠN_VÀO_ĐÂY";
+    // =========================================================================
+
+    const GROUP_SIZE = 500;
+    let voiceEnabled = true;
+
+    // KHO CÂU RAO HÁT LÔ TÔ (1 - 90)
+    const LOTO_CHANTS = {
+      1: "Con số một, một ông nằm thẳng cẳng... Số mấy ra đây, số một!",
+      2: "Con số hai, hai con vịt bơi bơi... Ra số hai rồi bà con ơi!",
+      3: "Con số ba, ba chìm bảy nổi... Số ba nhảy ra!",
+      4: "Con số bốn, bốn phương trời rộng mở... Số bốn đây rồi!",
+      5: "Con số năm, năm cánh mai vàng nở... Số năm rực rỡ!",
+      6: "Con số sáu, sáu tấm lòng son sắt... Số sáu hiện ra!",
+      7: "Con số bảy, bảy sắc cầu vồng rạng rỡ... Số bảy tới rồi!",
+      8: "Con số tám, tám hướng xuân sang... Số tám gõ cửa!",
+      9: "Con số chín, chín chắn vững vàng... Số chín đây!",
+      10: "Mười tròn vo như bánh chưng ngày Tết... Số mười ra rồi!",
+      11: "Mười một, hai cây cột đình sừng sững... Số mười một!",
+      15: "Mười lăm, trăng rằm sáng tỏ... Số mười lăm!",
+      18: "Mười tám, đôi mươi xuân phơi phới... Số mười tám!",
+      21: "Hai mươi mốt, cô lái đò qua sông... Số hai mươi mốt!",
+      22: "Hai mươi hai, hai chiếc xe song mã... Số hai mươi hai!",
+      25: "Hai mươi lăm, năm cánh hoa đào thắm... Số hai mươi lăm!",
+      30: "Ba mươi, mùng một Tết đã về... Số ba mươi!",
+      33: "Ba mươi ba, ba cây chụm lại... Số ba mươi ba!",
+      36: "Ba mươi sáu, bồ câu bay rợp trời... Số ba mươi sáu!",
+      40: "Bốn mươi, bốn mùa hoa nở... Số bốn mươi!",
+      44: "Bốn mươi bốn, bốn bề xuân sang... Số bốn mươi bốn!",
+      49: "Bốn mươi chín, chưa qua năm mươi đã tới... Số bốn mươi chín!",
+      50: "Năm mươi, nửa thế kỷ rạng ngời... Số năm mươi!",
+      55: "Năm mươi lăm, năm tài năm lộc... Số năm mươi lăm!",
+      60: "Sáu mươi, lục tuần đại cát... Số sáu mươi!",
+      66: "Sáu mươi sáu, lộc lộc tràn đầy... Số sáu mươi sáu!",
+      68: "Sáu mươi tám, lộc phát vang xa... Số sáu mươi tám!",
+      70: "Bảy mươi, thất tuần phúc thọ... Số bảy mươi!",
+      77: "Bảy mươi bảy, thần tài gõ cửa... Số bảy mươi bảy!",
+      79: "Bảy mươi chín, thần tài lớn đây rồi... Số bảy mươi chín!",
+      80: "Tám mươi, bát tuần an khang... Số tám mươi!",
+      86: "Tám mươi sáu, phát lộc khắp nhà... Số tám mươi sáu!",
+      88: "Tám mươi tám, phát tài phát lộc... Số tám mươi tám!",
+      90: "Chín mươi, ông già chống gậy bước ra... Số chín mươi!"
+    };
+
+    function getChantForNumber(num) {
+      if (LOTO_CHANTS[num]) return LOTO_CHANTS[num];
+      const tens = Math.floor(num / 10);
+      const units = num % 10;
+      const tensName = ["", "mười", "hai mươi", "ba mươi", "bốn mươi", "năm mươi", "sáu mươi", "bảy mươi", "tám mươi", "chín mươi"][tens];
+      const unitsName = units === 0 ? "" : (units === 1 && tens > 1 ? " mốt" : (units === 5 && tens >= 1 ? " lăm" : " " + ["", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"][units]));
+      const fullNum = (tens === 0 ? ["", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"][units] : tensName + unitsName).trim();
+      return `Rao lên nào, rao lên nào... Con số ${fullNum} đã xuất hiện! Ai có số ${num} dò mau!`;
+    }
+
+    function speakChant(text) {
+      if (!voiceEnabled || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "vi-VN";
+      utter.rate = 1.02;
+      utter.pitch = 1.08;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function toggleVoice() {
+      voiceEnabled = !voiceEnabled;
+      document.getElementById("btnVoice").innerText = voiceEnabled ? "🔊" : "🔇";
+    }
+
+    let gameState = {
+      year: 2027,
+      lunarYear: "ĐINH MÙI",
+      totalStudents: 0,
+      groupCount: 0,
+      drawnNumbers: [],
+      tickets: []
+    };
+
+    function getCanChi(year) {
+      const can = ["Canh", "Tân", "Nhâm", "Quý", "Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ"];
+      const chi = ["Thân", "Dậu", "Tuất", "Hợi", "Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi"];
+      if (!year || isNaN(year)) return "";
+      return `${can[year % 10]} ${chi[year % 12]}`.toUpperCase();
+    }
+
+    function previewLunarYear() {
+      const y = parseInt(document.getElementById("adminYearInput").value);
+      document.getElementById("previewLunarText").innerText = getCanChi(y);
+    }
+
+    function previewGroups() {
+      const n = parseInt(document.getElementById("adminStudentsInput").value) || 0;
+      const g = Math.ceil(n / GROUP_SIZE);
+      document.getElementById("previewGroupText").innerText =
+        g > 0 ? `${g} sheet (Nhom_1 đến Nhom_${g}, tối đa ${GROUP_SIZE} HS/sheet)` : "0 sheet";
+    }
+
+    function generateLotoTicket() {
+      const cols = [];
+      for (let c = 0; c < 9; c++) {
+        const min = c === 0 ? 1 : c * 10;
+        const max = c === 8 ? 90 : c * 10 + 9;
+        const pool = [];
+        for (let n = min; n <= max; n++) pool.push(n);
+        pool.sort(() => Math.random() - 0.5);
+        cols.push(pool.slice(0, 3).sort((a, b) => a - b));
+      }
+      const grid = Array.from({ length: 3 }, () => Array(9).fill(0));
+      for (let r = 0; r < 3; r++) {
+        const chosenCols = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5).slice(0, 5);
+        chosenCols.forEach(c => { grid[r][c] = cols[c][r]; });
+      }
+      return grid;
+    }
+
+    async function loadStateFromSheet() {
+      const statusEl = document.getElementById("syncStatus");
+      if (!SCRIPT_URL.startsWith("http")) {
+        statusEl.innerText = "⚠️ Chưa cấu hình SCRIPT_URL. Đang chạy chế độ xem thử cục bộ.";
+        renderBoard();
+        return;
+      }
+      statusEl.innerText = "⏳ Đang tải dữ liệu từ các sheet nhóm trên Google Sheets...";
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=getState`);
+        const data = await res.json();
+        if (data.status === "success") {
+          gameState = {
+            year: data.config.year,
+            lunarYear: data.config.lunarYear || getCanChi(data.config.year),
+            totalStudents: data.config.totalStudents,
+            groupCount: data.config.groupCount || Math.ceil((data.config.totalStudents || 0) / GROUP_SIZE),
+            drawnNumbers: data.config.drawnNumbers || [],
+            tickets: data.tickets || []
+          };
+          updateUI();
+          statusEl.innerText = `✅ Đã đồng bộ ${gameState.tickets.length} vé qua ${gameState.groupCount} sheet nhóm!`;
+        }
+      } catch (err) {
+        statusEl.innerText = "❌ Lỗi kết nối: " + err.message;
+      }
+    }
+
+    async function createNewGame() {
+      const year = parseInt(document.getElementById("adminYearInput").value);
+      const totalStudents = parseInt(document.getElementById("adminStudentsInput").value);
+      if (!year || !totalStudents || totalStudents < 1) {
+        alert("Vui lòng nhập năm và số lượng học sinh hợp lệ!");
+        return;
+      }
+
+      const lunarYear = getCanChi(year);
+      const groupCount = Math.ceil(totalStudents / GROUP_SIZE);
+      const tickets = [];
+      for (let i = 1; i <= totalStudents; i++) {
+        tickets.push({ stt: i, name: "Học sinh " + i, grid: generateLotoTicket(), status: "Đang chơi" });
+      }
+
+      gameState = { year, lunarYear, totalStudents, groupCount, drawnNumbers: [], tickets };
+      updateUI();
+
+      const btn = document.getElementById("btnCreateGame");
+      btn.disabled = true;
+      btn.innerText = `⏳ ĐANG TẠO ${groupCount} SHEET NHÓM TRÊN GOOGLE SHEETS...`;
+
+      if (SCRIPT_URL.startsWith("http")) {
+        try {
+          const res = await fetch(SCRIPT_URL, {
+            method: "POST",
+            body: JSON.stringify({ action: "initGame", year, lunarYear, totalStudents, tickets })
+          });
+          const out = await res.json();
+          document.getElementById("syncStatus").innerText = "✅ " + (out.message || "Đã lưu thành công!");
+        } catch (err) {
+          alert("Lỗi lưu Google Sheets: " + err.message);
+        }
+      }
+
+      btn.disabled = false;
+      btn.innerText = "🚀 TẠO CÁC SHEET NHÓM & LƯU LÊN GOOGLE SHEETS";
+      switchTab("stage");
+    }
+
+    function drawNextNumber() {
+      if (gameState.drawnNumbers.length >= 90) {
+        alert("Đã quay hết 90 số!");
+        return;
+      }
+      const btn = document.getElementById("btnDraw");
+      const ball = document.getElementById("ballCircle");
+      const numEl = document.getElementById("currentNumber");
+      btn.disabled = true;
+      ball.classList.add("ball-spin");
+
+      const remaining = [];
+      for (let i = 1; i <= 90; i++) {
+        if (!gameState.drawnNumbers.includes(i)) remaining.push(i);
+      }
+
+      let count = 0;
+      const timer = setInterval(() => {
+        numEl.innerText = remaining[Math.floor(Math.random() * remaining.length)];
+        count++;
+        if (count >= 16) {
+          clearInterval(timer);
+          ball.classList.remove("ball-spin");
+          const finalNum = remaining[Math.floor(Math.random() * remaining.length)];
+          numEl.innerText = finalNum;
+          gameState.drawnNumbers.push(finalNum);
+
+          const chant = getChantForNumber(finalNum);
+          document.getElementById("chantText").innerText = chant;
+          speakChant(chant);
+
+          checkWinnersAndSync();
+          btn.disabled = false;
+        }
+      }, 65);
+    }
+
+    async function checkWinnersAndSync() {
+      updateUI();
+      const drawnSet = new Set(gameState.drawnNumbers);
+      const winners = [];
+
+      gameState.tickets.forEach(t => {
+        const hasFullRow = t.grid.some(row => {
+          const nums = row.filter(n => n > 0);
+          return nums.length === 5 && nums.every(n => drawnSet.has(n));
+        });
+        if (hasFullRow) winners.push(t.stt);
+      });
+
+      const banner = document.getElementById("winnerBanner");
+      if (winners.length > 0) {
+        banner.classList.remove("hidden");
+        document.getElementById("winnerList").innerText = winners.slice(0, 15).map(s => "STT " + s).join(", ") + (winners.length > 15 ? ` (+${winners.length - 15} HS)` : "");
+        confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+      } else {
+        banner.classList.add("hidden");
+      }
+
+      if (SCRIPT_URL.startsWith("http")) {
+        fetch(SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "updateDrawn", drawnNumbers: gameState.drawnNumbers, winners })
+        });
+      }
+    }
+
+    function viewStudentTicket() {
+      const stt = parseInt(document.getElementById("inputStudentStt").value);
+      const container = document.getElementById("studentTicketContainer");
+      const ticket = gameState.tickets.find(t => Number(t.stt) === stt);
+
+      if (!ticket) {
+        container.innerHTML = `<div class="text-yellow-300 font-bold">Không tìm thấy vé cho STT ${stt}.</div>`;
+        return;
+      }
+
+      const groupIdx = Math.ceil(stt / GROUP_SIZE);
+      const drawnSet = new Set(gameState.drawnNumbers);
+      let html = `
+        <div class="bg-amber-50 text-red-950 p-4 rounded-2xl border-4 border-yellow-500 shadow-xl max-w-xl mx-auto">
+          <div class="flex justify-between items-center border-b-2 border-red-200 pb-2 mb-3">
+            <span class="font-black text-base md:text-lg">VÉ STT ${ticket.stt} <span class="text-xs font-semibold text-red-700">(Nhom_${groupIdx})</span></span>
+            <span class="text-xs font-bold bg-red-600 text-white px-2 py-1 rounded">Xuân ${gameState.lunarYear}</span>
+          </div>
+          <div class="space-y-2">
+      `;
+
+      ticket.grid.forEach(row => {
+        html += `<div class="grid grid-cols-9 gap-1">`;
+        row.forEach(num => {
+          if (num === 0) {
+            html += `<div class="ticket-cell bg-red-200/60"></div>`;
+          } else {
+            const isMatched = drawnSet.has(num);
+            html += `<div class="ticket-cell ${isMatched ? 'bg-red-600 text-yellow-300 ring-2 ring-yellow-400 scale-105' : 'bg-white text-red-950 border border-red-300'} text-sm md:text-base transition">${num}</div>`;
+          }
+        });
+        html += `</div>`;
+      });
+
+      html += `</div></div>`;
+      container.innerHTML = html;
+    }
+
+    function updateUI() {
+      document.getElementById("displayYear").innerText = gameState.year;
+      document.getElementById("displayLunarYear").innerText = gameState.lunarYear;
+      document.getElementById("statStudents").innerText = gameState.totalStudents;
+      document.getElementById("statGroups").innerText = gameState.groupCount;
+      document.getElementById("statDrawn").innerText = gameState.drawnNumbers.length;
+
+      const lastNum = gameState.drawnNumbers[gameState.drawnNumbers.length - 1];
+      document.getElementById("currentNumber").innerText = lastNum || "--";
+      if (lastNum) {
+        document.getElementById("chantText").innerText = getChantForNumber(lastNum);
+      }
+      renderBoard();
+    }
+
+    function renderBoard() {
+      const board = document.getElementById("board90");
+      const lastNum = gameState.drawnNumbers[gameState.drawnNumbers.length - 1];
+      let html = "";
+      for (let i = 1; i <= 90; i++) {
+        const isDrawn = gameState.drawnNumbers.includes(i);
+        const isLatest = i === lastNum;
+        let cls = "bg-red-900/50 text-red-300/60 border border-red-800/50";
+        if (isLatest) cls = "bg-yellow-400 text-red-950 font-black scale-110 shadow-lg ring-2 ring-white";
+        else if (isDrawn) cls = "bg-red-600 text-yellow-200 font-bold border border-yellow-500/50";
+        html += `<div class="aspect-square rounded-lg flex items-center justify-center text-xs md:text-sm ${cls} transition">${i}</div>`;
+      }
+      board.innerHTML = html;
+    }
+
+    function switchTab(tab) {
+      ["stage", "student", "admin"].forEach(t => {
+        document.getElementById("view-" + t).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById("tab-" + t);
+        btn.className = t === tab
+          ? "px-4 py-2 rounded-xl font-bold bg-yellow-500 text-red-950 shadow"
+          : "px-4 py-2 rounded-xl font-bold bg-red-900/90 text-yellow-200 hover:bg-red-800 border border-yellow-500/30";
+      });
+    }
+
+    previewLunarYear();
+    previewGroups();
+    loadStateFromSheet();
+  </script>
+</body>
+</html>
