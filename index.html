@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Xổ Số Lô Tô Vui Xuân - Quy Mô Lớn & Câu Rao Hát</title>
+  <title>Xổ Số Lô Tô Vui Xuân - Đa Nhóm & Câu Rao Hát</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800;900&display=swap" rel="stylesheet">
@@ -44,7 +44,7 @@
       </div>
 
       <!-- Quả cầu số -->
-      <div class="my-5 relative flex flex-col items-center">
+      <div class="my-5 relative flex flex-col items-center w-full">
         <div id="ballCircle" class="w-40 h-40 rounded-full bg-gradient-to-br from-yellow-300 via-yellow-500 to-amber-600 border-8 border-white shadow-[0_0_40px_rgba(234,179,8,0.6)] flex items-center justify-center">
           <span id="currentNumber" class="text-6xl font-black text-red-950">--</span>
         </div>
@@ -121,13 +121,12 @@
   <script>
     // =========================================================================
     // DÁN URL WEB APP GOOGLE APPS SCRIPT CỦA BẠN VÀO DÒNG DƯỚI ĐÂY:
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyDFuFOnZ4dv5A7BDY9hQLh08c86VBfyhiAcomgGqurv7wPf2Oajj4sMrBYTNIHUREg/exec";
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxF5p3fryl5zYV8d98pFiZI3f-RbRLL1codO2vogAF-cIzT-RVACpi4IirY19ViX9us/exec";
     // =========================================================================
 
     const GROUP_SIZE = 500;
     let voiceEnabled = true;
 
-    // KHO CÂU RAO HÁT LÔ TÔ (1 - 90)
     const LOTO_CHANTS = {
       1: "Con số một, một ông nằm thẳng cẳng... Số mấy ra đây, số một!",
       2: "Con số hai, hai con vịt bơi bơi... Ra số hai rồi bà con ơi!",
@@ -218,24 +217,6 @@
         g > 0 ? `${g} sheet (Nhom_1 đến Nhom_${g}, tối đa ${GROUP_SIZE} HS/sheet)` : "0 sheet";
     }
 
-    function generateLotoTicket() {
-      const cols = [];
-      for (let c = 0; c < 9; c++) {
-        const min = c === 0 ? 1 : c * 10;
-        const max = c === 8 ? 90 : c * 10 + 9;
-        const pool = [];
-        for (let n = min; n <= max; n++) pool.push(n);
-        pool.sort(() => Math.random() - 0.5);
-        cols.push(pool.slice(0, 3).sort((a, b) => a - b));
-      }
-      const grid = Array.from({ length: 3 }, () => Array(9).fill(0));
-      for (let r = 0; r < 3; r++) {
-        const chosenCols = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5).slice(0, 5);
-        chosenCols.forEach(c => { grid[r][c] = cols[c][r]; });
-      }
-      return grid;
-    }
-
     async function loadStateFromSheet() {
       const statusEl = document.getElementById("syncStatus");
       if (!SCRIPT_URL.startsWith("http")) {
@@ -274,34 +255,32 @@
 
       const lunarYear = getCanChi(year);
       const groupCount = Math.ceil(totalStudents / GROUP_SIZE);
-      const tickets = [];
-      for (let i = 1; i <= totalStudents; i++) {
-        tickets.push({ stt: i, name: "Học sinh " + i, grid: generateLotoTicket(), status: "Đang chơi" });
-      }
-
-      gameState = { year, lunarYear, totalStudents, groupCount, drawnNumbers: [], tickets };
-      updateUI();
 
       const btn = document.getElementById("btnCreateGame");
       btn.disabled = true;
       btn.innerText = `⏳ ĐANG TẠO ${groupCount} SHEET NHÓM TRÊN GOOGLE SHEETS...`;
 
-      if (SCRIPT_URL.startsWith("http")) {
-        try {
-          const res = await fetch(SCRIPT_URL, {
-            method: "POST",
-            body: JSON.stringify({ action: "initGame", year, lunarYear, totalStudents, tickets })
-          });
-          const out = await res.json();
-          document.getElementById("syncStatus").innerText = "✅ " + (out.message || "Đã lưu thành công!");
-        } catch (err) {
-          alert("Lỗi lưu Google Sheets: " + err.message);
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "initGame", year, lunarYear, totalStudents })
+        });
+        const out = await res.json();
+        if (out.status === "success") {
+          await loadStateFromSheet();
+          document.getElementById("syncStatus").innerText = "✅ " + out.message;
+          switchTab("stage");
+        } else {
+          alert("Lỗi từ Apps Script: " + out.message);
         }
+      } catch (err) {
+        alert("Lỗi lưu Google Sheets: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "🚀 TẠO CÁC SHEET NHÓM & LƯU LÊN GOOGLE SHEETS";
       }
-
-      btn.disabled = false;
-      btn.innerText = "🚀 TẠO CÁC SHEET NHÓM & LƯU LÊN GOOGLE SHEETS";
-      switchTab("stage");
     }
 
     function drawNextNumber() {
@@ -357,7 +336,9 @@
       const banner = document.getElementById("winnerBanner");
       if (winners.length > 0) {
         banner.classList.remove("hidden");
-        document.getElementById("winnerList").innerText = winners.slice(0, 15).map(s => "STT " + s).join(", ") + (winners.length > 15 ? ` (+${winners.length - 15} HS)` : "");
+        document.getElementById("winnerList").innerText =
+          winners.slice(0, 15).map(s => "STT " + s).join(", ") +
+          (winners.length > 15 ? ` (+${winners.length - 15} HS)` : "");
         confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
       } else {
         banner.classList.add("hidden");
@@ -366,6 +347,8 @@
       if (SCRIPT_URL.startsWith("http")) {
         fetch(SCRIPT_URL, {
           method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({ action: "updateDrawn", drawnNumbers: gameState.drawnNumbers, winners })
         });
       }
